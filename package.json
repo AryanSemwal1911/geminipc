@@ -1,8 +1,13 @@
 {
   "name": "gemini-pc",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "PC hardware explorer, build compatibility planner and Gemini assistant",
-  "engines": { "node": ">=18" },
-  "scripts": { "start": "npx serve ." }
+  "description": "Offline-first PC hardware catalogue, builder and benchmark research",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "npx serve .",
+    "sync:data": "node scripts/sync-data.mjs"
+  }
 }
