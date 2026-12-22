@@ -1,0 +1,8 @@
+{
+  "name": "gemini-pc",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PC hardware explorer, build compatibility planner and Gemini assistant",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "npx serve ." }
+}
