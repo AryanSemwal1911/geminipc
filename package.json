@@ -1,0 +1,13 @@
+{
+  "name": "gemini-pc",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Offline-first PC hardware catalogue, builder and benchmark research",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "npx serve .",
+    "sync:data": "node scripts/sync-data.mjs"
+  }
+}
