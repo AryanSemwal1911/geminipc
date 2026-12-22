@@ -54,7 +54,7 @@ main{padding:42px 0 70px}.page{display:none;animation:rise .35s ease}.page.activ
 </section>
 <section id="games" class="page">
 <div class="page-title"><div><div class="eyebrow">Research / performance</div><h1>Games & FPS</h1><p class="sub">Discover popular PC games. Verified FPS appears only when a matching benchmark record exists.</p></div></div>
-<div class="toolbar"><input id="game-search" class="search" style="max-width:320px" placeholder="Search games…"><select id="game-genre" class="search" style="max-width:180px"><option value="all">All genres</option><option>Competitive</option><option>Action</option><option>RPG</option><option>Survival</option><option>Strategy</option></select></div>
+<div class="toolbar"><input id="game-search" class="search" style="max-width:320px" placeholder="Search games…"><select id="game-genre" class="search" style="max-width:180px"><option value="all">All genres</option><option>Competitive</option><option>Action</option><option>RPG</option><option>Survival</option><option>Strategy</option><option>Other</option></select></div>
 <div class="notice" style="margin-bottom:16px">No complete benchmark feed is connected yet. These entries are game discovery records, not FPS measurements. Do not interpret an empty benchmark as 0 FPS.</div>
 <div class="game-grid" id="game-grid"></div>
 </section>
@@ -66,7 +66,7 @@ main{padding:42px 0 70px}.page{display:none;animation:rise .35s ease}.page.activ
 </main>
 <footer class="shell footer"><span>GEMINI PC · A hardware research workspace</span><span>Estimates and availability depend on source coverage. Verify before purchasing.</span></footer>
 <script>
-const hardware=[
+let hardware=[
 {id:'cpu9850',name:'AMD Ryzen 7 9850X3D',type:'CPU',platform:'AM5 · Zen 5 · 8C / 16T',power:'120W TDP',socket:'AM5',memory:'DDR5',watts:120,status:'Manufacturer announced · verify local retail'},
 {id:'cpu9800',name:'AMD Ryzen 7 9800X3D',type:'CPU',platform:'AM5 · Zen 5 · 8C / 16T',power:'120W TDP',socket:'AM5',memory:'DDR5',watts:120,status:'Specification reference'},
 {id:'cpu9950',name:'AMD Ryzen 9 9950X3D2',type:'CPU',platform:'AM5 · Zen 5 X3D · 16C / 32T',power:'200W TDP',socket:'AM5',memory:'DDR5',watts:200,status:'Specification reference'},
@@ -96,7 +96,7 @@ const hardware=[
 {id:'cooler360',name:'360mm AIO liquid cooler',type:'Cooler',platform:'Check socket bracket + case clearance',power:'Pump / fan power varies',status:'Category template · exact model required'},
 {id:'coolerair',name:'Dual-tower air cooler',type:'Cooler',platform:'Check socket bracket + RAM / case clearance',power:'Fan power varies',status:'Category template · exact model required'}
 ];
-const games=[
+let games=[
 ['Counter-Strike 2','Competitive','FPS','Steam current player charts'],['Fortnite','Competitive','Battle Royale','Current PC engagement charts'],['Dota 2','Competitive','MOBA','Steam current player charts'],['Marvel Rivals','Competitive','Hero shooter','Steam current player charts'],['Apex Legends','Competitive','Battle Royale','Steam current player charts'],['PUBG: Battlegrounds','Competitive','Battle Royale','Steam current player charts'],['Call of Duty HQ','Action','Shooter','Current PC engagement charts'],['Cyberpunk 2077','RPG','Open world','Popular benchmark title'],['Black Myth: Wukong','Action','Action RPG','Popular benchmark title'],['Forza Horizon 6','Action','Racing','2026 release'],['Crimson Desert','RPG','Action RPG','2026 release'],['Subnautica 2','Survival','Survival','2026 release'],['Path of Exile 2','RPG','Action RPG','Steam current player charts'],['ARC Raiders','Action','Extraction shooter','Current PC engagement charts'],['Minecraft','Survival','Sandbox','Popular PC title'],['Red Dead Redemption 2','Action','Open world','Popular benchmark title'],['Baldur’s Gate 3','RPG','CRPG','Popular benchmark title'],['Microsoft Flight Simulator','Simulation','Simulation','Popular benchmark title'],['Elden Ring','Action','Action RPG','Popular benchmark title'],['Grand Theft Auto VI','Action','Open world','PC benchmark availability not confirmed']
 ].map((g,i)=>({id:i,name:g[0],genre:g[1],type:g[2],source:g[3]}));
 const partTypes=[['CPU','cpu'],['GPU','gpu'],['RAM','ram'],['Motherboard','board'],['PSU','psu'],['Storage','storage'],['Cooler','cooler']];
@@ -113,6 +113,30 @@ function renderHardware(){const q=(document.getElementById('hardware-search').va
 document.getElementById('hardware-search').addEventListener('input',renderHardware);document.getElementById('hardware-type').addEventListener('change',renderHardware);
 function renderGames(){const q=(document.getElementById('game-search').value||'').toLowerCase(),genre=document.getElementById('game-genre').value;const rows=games.filter(g=>(genre==='all'||g.genre===genre)&&[g.name,g.genre,g.type].join(' ').toLowerCase().includes(q));document.getElementById('game-grid').innerHTML=rows.map(g=>'<article class="game"><div class="row"><span class="chip">'+g.genre+'</span><span class="tag">PC GAME</span></div><h3 style="margin-top:13px">'+g.name+'</h3><div class="tag">'+g.type+' · '+g.source+'</div><div class="fps-state">FPS benchmark not connected / verified</div></article>').join('')||'<div class="empty">No matching games.</div>'}
 document.getElementById('game-search').addEventListener('input',renderGames);document.getElementById('game-genre').addEventListener('change',renderGames);
-renderBuilder();renderHardware();renderGames();
+async function loadDownloadedData(){
+ try{
+  const [catalogueResponse,gamesResponse]=await Promise.all([fetch('data/catalogue.json'),fetch('data/games-live.json')]);
+  if(catalogueResponse.ok){
+   const catalogue=await catalogueResponse.json();
+   const known=new Set(hardware.map(x=>x.name.toLowerCase()));
+   (Array.isArray(catalogue.records)?catalogue.records:[]).forEach(record=>{
+    if(!record.name||known.has(String(record.name).toLowerCase()))return;
+    hardware.push({...record,platform:[record.architecture,record.memory,record.socket].filter(Boolean).join(' · ')||record.type,power:record.power||'Not listed',status:'Downloaded source snapshot'});
+    known.add(String(record.name).toLowerCase());
+   });
+  }
+  if(gamesResponse.ok){
+   const downloaded=await gamesResponse.json();
+   const knownGames=new Set(games.map(x=>x.name.toLowerCase()));
+   (Array.isArray(downloaded.records)?downloaded.records:[]).forEach(record=>{
+    if(!record.name||knownGames.has(String(record.name).toLowerCase()))return;
+    games.push({id:'steam-'+record.appid,name:record.name,genre:'Other',type:'Steam listing',source:'Steam featured snapshot'});
+    knownGames.add(String(record.name).toLowerCase());
+   });
+  }
+  renderBuilder();renderHardware();renderGames();
+ }catch(error){console.warn('Local data snapshot could not be loaded:',error)}
+}
+renderBuilder();renderHardware();renderGames();loadDownloadedData();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
 </body></html>
