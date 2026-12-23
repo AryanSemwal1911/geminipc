@@ -1,12 +1,10 @@
-const CACHE = "gemini-pc-offline-v1";
+const CACHE = "gemini-pc-offline-v2";
 const CORE = [
   "./",
   "./index.html",
-  "./data/catalogue.json",
-  "./data/games-live.json",
-  "./data/manifest.json",
-  "./data/benchmarks.json",
-  "./data/games.json"
+  "./data/fps-dataset-meta.json",
+  "./data/fps-gpus.json",
+  ...Array.from({length:9},(_,i)=>"./data/fps-games-"+String(i+1).padStart(2,"0")+".json")
 ];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(CORE.map(url => cache.add(url)))).then(() => self.skipWaiting()));
