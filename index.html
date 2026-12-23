@@ -80,6 +80,18 @@ table{min-width:720px}th{background:#18283b;color:#a8bdd2;text-transform:upperca
 @media(max-width:760px){header{height:auto;min-height:72px;gap:10px;padding:12px 16px}.brand{font-size:17px}.brand-mark{width:34px;height:34px}nav{width:100%;order:3;overflow-x:auto;justify-content:flex-start}.shell{padding:0 16px}main{padding-top:30px}.hero{gap:18px;margin-bottom:28px}.hero>div:first-child{padding:8px 0}.hero h1{font-size:clamp(42px,10vw,60px);letter-spacing:-2.8px}.hero p{font-size:13px}.hero-stat{min-height:185px;padding:20px}.grid.stats{gap:9px}.grid.stats .card{padding:15px}.stat-value{font-size:25px}.section-head{margin:30px 0 13px}.grid.cards,.game-grid{grid-template-columns:1fr 1fr}.grid.cards .card{min-height:190px;padding:16px}.builder-grid{grid-template-columns:1fr}.summary{position:static}.page-title h1{font-size:36px}.parts{grid-template-columns:1fr 1fr}}
 @media(max-width:460px){.grid.stats,.grid.cards,.game-grid,.parts{grid-template-columns:1fr 1fr}.grid.stats .card{min-height:112px}.stat-value{font-size:23px}.grid.cards .card{min-height:205px}.hero-stat strong{font-size:25px}.page-title{gap:12px}.page-title h1{font-size:33px}.toolbar>*{max-width:none!important;flex:1 1 100%}.footer{line-height:1.7}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+<style id="fps-builder-styles">
+.fps-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.fps-filter-grid .field select{background:#0b1624;border:1px solid #2a4159;color:var(--text);border-radius:12px;padding:12px 14px;width:100%;min-width:0}
+.fps-result{display:flex;flex-direction:column;gap:10px}
+.fps-number{font:700 30px 'Space Grotesk';letter-spacing:-1px;color:#6cebd8}
+.fps-number small{font:500 11px 'DM Sans';letter-spacing:0;color:var(--muted)}
+.fps-meta{display:flex;flex-wrap:wrap;gap:6px}
+.fps-empty{color:#ffdaa0;font-size:11px;line-height:1.7;border-top:1px solid #8ca8c41e;padding-top:12px;margin-top:auto}
+.fps-source{font-size:10px;color:#9aafc5;line-height:1.6}
+@media(max-width:760px){.fps-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.fps-filter-grid{grid-template-columns:1fr}}
+</style>
 </style>
 </head>
 <body>
@@ -109,7 +121,18 @@ table{min-width:720px}th{background:#18283b;color:#a8bdd2;text-transform:upperca
 <section id="games" class="page">
 <div class="page-title"><div><div class="eyebrow">Research / performance</div><h1>Games & FPS</h1><p class="sub">Discover popular PC games. Verified FPS appears only when a matching benchmark record exists.</p></div></div>
 <div class="toolbar"><input id="game-search" class="search" style="max-width:320px" placeholder="Search games…"><select id="game-genre" class="search" style="max-width:180px"><option value="all">All genres</option><option>Competitive</option><option>Action</option><option>RPG</option><option>Survival</option><option>Strategy</option><option>Other</option></select></div>
-<div class="notice" style="margin-bottom:16px">No complete benchmark feed is connected yet. These entries are game discovery records, not FPS measurements. Do not interpret an empty benchmark as 0 FPS.</div>
+<div class="panel fps-controls" style="margin-bottom:16px">
+<div class="row" style="align-items:flex-start;flex-wrap:wrap"><div><div class="eyebrow">YOUR CURRENT BUILD</div><h3 style="margin:7px 0">Performance configuration</h3><p class="sub">Results update when you change PC Builder components or test settings.</p></div><span class="chip ok">Build-linked</span></div>
+<div class="fps-filter-grid">
+<div class="field"><label for="fps-resolution">Resolution</label><select id="fps-resolution"><option value="720p">720p · 1280×720</option><option value="1080p" selected>1080p · 1920×1080</option><option value="1440p">2K / 1440p · 2560×1440</option><option value="2160p">4K · 3840×2160</option></select></div>
+<div class="field"><label for="fps-preset">Graphics preset</label><select id="fps-preset"><option>Low</option><option>Medium</option><option selected>High</option></select></div>
+<div class="field"><label for="fps-raytracing">Ray tracing</label><select id="fps-raytracing"><option value="off" selected>Off</option><option value="on">On</option></select></div>
+<div class="field"><label for="fps-dlss">DLSS / upscaling</label><select id="fps-dlss"><option value="off" selected>Off / Native</option><option value="quality">Quality</option><option value="balanced">Balanced</option><option value="performance">Performance</option><option value="ultra-performance">Ultra Performance</option></select></div>
+</div>
+<div class="notice" style="margin-top:13px">DLSS is NVIDIA-specific. For AMD or Intel GPUs, benchmark records must identify the actual upscaling technology used (FSR or XeSS). Ray tracing and upscaling are matched as separate benchmark settings.</div>
+<div class="row" style="margin-top:15px;flex-wrap:wrap"><div><div class="sub">Selected CPU</div><b id="fps-cpu-name">—</b></div><div><div class="sub">Selected GPU</div><b id="fps-gpu-name">—</b></div><div><div class="sub">Selected RAM</div><b id="fps-ram-name">—</b></div></div>
+</div>
+<div class="row" style="margin:18px 0 12px;flex-wrap:wrap"><div><h3 style="margin:0">FPS results by game</h3><p class="sub">Only measured results matching this build and these settings are shown.</p></div><span class="chip" id="fps-result-count">0 verified matches</span></div>
 <div class="game-grid" id="game-grid"></div>
 </section>
 <section id="sync" class="page">
@@ -150,7 +173,7 @@ let hardware=[
 {id:'cooler360',name:'360mm AIO liquid cooler',type:'Cooler',platform:'Check socket bracket + case clearance',power:'Pump / fan power varies',status:'Category template · exact model required'},
 {id:'coolerair',name:'Dual-tower air cooler',type:'Cooler',platform:'Check socket bracket + RAM / case clearance',power:'Fan power varies',status:'Category template · exact model required'}
 ];
-let games=[
+let benchmarkRecords=[];\nlet games=[
 ['Counter-Strike 2','Competitive','FPS','Steam current player charts'],['Fortnite','Competitive','Battle Royale','Current PC engagement charts'],['Dota 2','Competitive','MOBA','Steam current player charts'],['Marvel Rivals','Competitive','Hero shooter','Steam current player charts'],['Apex Legends','Competitive','Battle Royale','Steam current player charts'],['PUBG: Battlegrounds','Competitive','Battle Royale','Steam current player charts'],['Call of Duty HQ','Action','Shooter','Current PC engagement charts'],['Cyberpunk 2077','RPG','Open world','Popular benchmark title'],['Black Myth: Wukong','Action','Action RPG','Popular benchmark title'],['Forza Horizon 6','Action','Racing','2026 release'],['Crimson Desert','RPG','Action RPG','2026 release'],['Subnautica 2','Survival','Survival','2026 release'],['Path of Exile 2','RPG','Action RPG','Steam current player charts'],['ARC Raiders','Action','Extraction shooter','Current PC engagement charts'],['Minecraft','Survival','Sandbox','Popular PC title'],['Red Dead Redemption 2','Action','Open world','Popular benchmark title'],['Baldur’s Gate 3','RPG','CRPG','Popular benchmark title'],['Microsoft Flight Simulator','Simulation','Simulation','Popular benchmark title'],['Elden Ring','Action','Action RPG','Popular benchmark title'],['Grand Theft Auto VI','Action','Open world','PC benchmark availability not confirmed']
 ].map((g,i)=>({id:i,name:g[0],genre:g[1],type:g[2],source:g[3]}));
 const partTypes=[['CPU','cpu'],['GPU','gpu'],['RAM','ram'],['Motherboard','board'],['PSU','psu'],['Storage','storage'],['Cooler','cooler']];
@@ -165,11 +188,51 @@ function resetBuild(){build={cpu:'cpu9850',gpu:'gpu5070ti',ram:'ramddr5',board:'
 function copyBuild(){const txt=partTypes.map(([n,k])=>n+': '+(hardware.find(h=>h.id===build[k])?.name||'Not selected')).join('\n');navigator.clipboard.writeText('Gemini PC build\n'+txt).then(()=>alert('Build copied.')).catch(()=>alert(txt))}
 function renderHardware(){const q=(document.getElementById('hardware-search').value||'').toLowerCase(),type=document.getElementById('hardware-type').value;const rows=hardware.filter(h=>(type==='all'||h.type===type)&&[h.name,h.platform,h.type].join(' ').toLowerCase().includes(q));document.getElementById('hardware-table').innerHTML=rows.map(h=>'<tr><td><b>'+h.name+'</b></td><td>'+h.type+'</td><td>'+h.platform+'</td><td>'+h.power+'</td><td><span class="chip">'+h.status+'</span></td></tr>').join('')||'<tr><td colspan="5">No matching hardware found.</td></tr>'}
 document.getElementById('hardware-search').addEventListener('input',renderHardware);document.getElementById('hardware-type').addEventListener('change',renderHardware);
-function renderGames(){const q=(document.getElementById('game-search').value||'').toLowerCase(),genre=document.getElementById('game-genre').value;const rows=games.filter(g=>(genre==='all'||g.genre===genre)&&[g.name,g.genre,g.type].join(' ').toLowerCase().includes(q));document.getElementById('game-grid').innerHTML=rows.map(g=>'<article class="game"><div class="row"><span class="chip">'+g.genre+'</span><span class="tag">PC GAME</span></div><h3 style="margin-top:13px">'+g.name+'</h3><div class="tag">'+g.type+' · '+g.source+'</div><div class="fps-state">FPS benchmark not connected / verified</div></article>').join('')||'<div class="empty">No matching games.</div>'}
-document.getElementById('game-search').addEventListener('input',renderGames);document.getElementById('game-genre').addEventListener('change',renderGames);
+function selectedPart(key){return hardware.find(x=>x.id===build[key])}
+function benchmarkMatches(game){
+ const cpu=selectedPart('cpu'),gpu=selectedPart('gpu'),ram=selectedPart('ram');
+ const resolution=document.getElementById('fps-resolution').value,preset=document.getElementById('fps-preset').value,rt=document.getElementById('fps-raytracing').value,dlss=document.getElementById('fps-dlss').value;
+ const norm=v=>String(v??'').trim().toLowerCase();
+ return benchmarkRecords.filter(r=>{
+  const gameName=r.gameName||r.game||r.title;
+  const cpuName=r.cpuName||r.cpu, gpuName=r.gpuName||r.gpu;
+  const ramName=r.ramName||r.ram;
+  const recordResolution=norm(r.resolution||r.resolutionLabel);
+  const recordPreset=norm(r.preset||r.graphicsPreset);
+  const recordRt=norm(r.rayTracing??r.ray_tracing??'off');
+  const recordUpscaler=norm(r.upscaling||r.dlss||'off');
+  const same=(a,b)=>norm(a)===norm(b);
+  const gameOk=same(gameName,game.name);
+  const cpuOk=same(cpuName,cpu?.name)||same(r.cpuId,cpu?.id);
+  const gpuOk=same(gpuName,gpu?.name)||same(r.gpuId,gpu?.id);
+  const ramOk=!ramName&&!r.ramId ? true : same(ramName,ram?.name)||same(r.ramId,ram?.id);
+  const rtOk=['on','true','enabled','yes'].includes(recordRt)=== (rt==='on');
+  const upscalerOk=dlss==='off'?['off','native','none',''].includes(recordUpscaler):same(recordUpscaler,dlss);
+  return gameOk&&cpuOk&&gpuOk&&ramOk&&same(recordResolution,resolution)&&same(recordPreset,preset.toLowerCase())&&rtOk&&upscalerOk;
+ });
+}
+function renderGames(){
+ const q=(document.getElementById('game-search').value||'').toLowerCase(),genre=document.getElementById('game-genre').value;
+ const rows=games.filter(g=>(genre==='all'||g.genre===genre)&&[g.name,g.genre,g.type].join(' ').toLowerCase().includes(q));
+ const cpu=selectedPart('cpu'),gpu=selectedPart('gpu'),ram=selectedPart('ram');
+ document.getElementById('fps-cpu-name').textContent=cpu?.name||'Not selected';
+ document.getElementById('fps-gpu-name').textContent=gpu?.name||'Not selected';
+ document.getElementById('fps-ram-name').textContent=ram?.name||'Not selected';
+ let matches=0;
+ document.getElementById('game-grid').innerHTML=rows.map(g=>{
+  const found=benchmarkMatches(g);matches+=found.length;
+  const record=found[0];
+  const fps=record?(record.averageFps??record.avgFps??record.fps):null;
+  const low=record?(record.onePercentLow??record.fps1Low??record.low1Percent):null;
+  const source=record?.sourceUrl||record?.source||'Source not supplied';
+  return '<article class="game fps-result"><div class="row"><span class="chip">'+g.genre+'</span><span class="tag">PC GAME</span></div><h3 style="margin:3px 0 0">'+g.name+'</h3><div class="tag">'+g.type+' · '+g.source+'</div>'+(record&&Number.isFinite(Number(fps))?'<div class="fps-number">'+Number(fps).toFixed(1)+' <small>AVG FPS</small></div>'+(low!=null?'<div class="sub">1% low: <b>'+Number(low).toFixed(1)+' FPS</b></div>':'')+'<div class="fps-meta"><span class="chip">'+document.getElementById('fps-resolution').value+'</span><span class="chip">'+document.getElementById('fps-preset').value+'</span><span class="chip">RT '+(document.getElementById('fps-raytracing').value==='on'?'On':'Off')+'</span><span class="chip">'+document.getElementById('fps-dlss').selectedOptions[0].textContent+'</span></div><div class="fps-source">Verified benchmark · '+String(source).replace(/</g,'&lt;')+'</div>':'<div class="fps-empty">'+(found.length?'Benchmark record is missing a valid average FPS value.':'No verified benchmark for this exact build and settings yet. This is unavailable, not 0 FPS.')+'</div>')+'</article>';
+ }).join('')||'<div class="empty">No matching games.</div>';
+ document.getElementById('fps-result-count').textContent=matches+' verified match'+(matches===1?'':'es');
+}
+document.getElementById('game-search').addEventListener('input',renderGames);document.getElementById('game-genre').addEventListener('change',renderGames);\n['fps-resolution','fps-preset','fps-raytracing','fps-dlss'].forEach(id=>document.getElementById(id).addEventListener('change',renderGames));
 async function loadDownloadedData(){
  try{
-  const [catalogueResponse,gamesResponse]=await Promise.all([fetch('data/catalogue.json'),fetch('data/games-live.json')]);
+  const [catalogueResponse,gamesResponse,benchmarkResponse]=await Promise.all([fetch('data/catalogue.json'),fetch('data/games-live.json'),fetch('data/benchmarks.json')]);\n  if(benchmarkResponse.ok){const benchmarkData=await benchmarkResponse.json();benchmarkRecords=Array.isArray(benchmarkData.records)?benchmarkData.records:[];}
   if(catalogueResponse.ok){
    const catalogue=await catalogueResponse.json();
    const known=new Set(hardware.map(x=>x.name.toLowerCase()));
