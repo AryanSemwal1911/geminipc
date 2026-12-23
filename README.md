@@ -29,3 +29,14 @@ Steam is a game-discovery source, not an FPS source. Specs cannot establish FPS.
 - Compatibility checks are preliminary, not a complete part-fit guarantee.
 - Publicly reachable does not mean public domain. Preserve attribution and follow each source's license.
 - The site does not require Gemini, a database server or a runtime AI API.
+
+## Build-linked FPS filters
+The Games & FPS page reads `data/benchmarks.json` and matches records against the currently selected PC Builder CPU, GPU and (when supplied) RAM, plus the selected test configuration:
+- Resolution: `720p`, `1080p`, `1440p` (2K), or `2160p` (4K)
+- Graphics preset: `Low`, `Medium`, or `High`
+- Ray tracing: `off` or `on`
+- Upscaling: `off`, `quality`, `balanced`, `performance`, or `ultra-performance`
+
+A benchmark record should include `gameName`, `cpuName`, `gpuName`, optional `ramName`, `resolution`, `preset`, `rayTracing`, `upscaling`, `averageFps`, optional `onePercentLow`, `sourceUrl`, and test metadata (game version, driver, date and methodology). Component IDs (`cpuId`, `gpuId`, `ramId`) may be used instead of names when stable catalogue IDs are available. Upscaling values must identify the actual technology/mode tested; DLSS is NVIDIA-only, while AMD/Intel records should identify FSR/XeSS as appropriate.
+
+The UI deliberately shows “No verified benchmark” when no exact matching record exists. It does not interpolate or fabricate FPS from hardware specifications.
