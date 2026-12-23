@@ -144,7 +144,7 @@ table{min-width:720px}th{background:#18283b;color:#a8bdd2;text-transform:upperca
 <div class="row" style="margin:14px 0"><div><h3 style="margin:0;font:600 17px 'Space Grotesk'">Game performance</h3><p class="sub" id="fps-results-caption">Estimated average FPS for your selected build.</p></div><span class="chip" id="fps-result-count">0 results</span></div>
 <div class="game-grid" id="game-grid"><div class="empty">Loading the offline FPS dataset…</div></div>
 <div class="row" style="justify-content:center;margin:20px 0"><button class="btn" id="load-more-games" onclick="loadMoreGames()" hidden>Load more games</button></div>
-<div class="fps-disclaimer"><b>How to read these results:</b> FPS values are source-based estimates, not guaranteed real-world results. The base figures are 1080p High estimates for 12 reference GPUs. This build deterministically models other GPUs from G3D scores and applies a small CPU-tier adjustment; capped source anchors are marked low confidence. Resolution and preset settings are scaled estimates. Typical source methodology error is around 30%; actual FPS can vary substantially. Ray tracing and DLSS/FSR/XeSS remain unavailable without matching benchmark records. Actual results vary with CPU, RAM, drivers, cooling, game version and scene.</div>
+<div class="fps-disclaimer"><b>How to read these results:</b> FPS values are estimates, not guaranteed real-world results. Base figures are 1080p High estimates for 12 reference GPUs. Other GPUs are modelled from G3D scores; CPU, resolution and preset adjustments are deterministic. RT applies a GPU-tier performance penalty and DLSS/FSR/XeSS apply resolution-based uplift factors. These RT/upscaling factors are transparent approximations, not measured game-specific benchmarks. Typical source methodology error is around 30% before these extra modelled factors; actual FPS can vary substantially.</div>
 <div class="fps-attribution">Dataset: <a href="https://pcgamebenchmarks.com" target="_blank" rel="noreferrer">PCGameBenchmarks</a> · <a href="https://github.com/emilioagustin83/pc-game-fps-dataset" target="_blank" rel="noreferrer">CC BY 4.0 dataset</a> · Snapshot: 1 December 2026</div>
 </section>
 </main><footer class="shell footer"><span>GEMINI PC · BUILD YOUR PC. KNOW YOUR FPS.</span><span>Source-based estimates · Verify before purchasing.</span></footer>
@@ -255,6 +255,22 @@ function estimateGpuBase(game,gpu){
  const fps=anchor.fps>=360?360*Math.pow(target/anchor.score,.72):Math.exp(Math.log(anchor.fps)+slope*Math.log(target/anchor.score));
  return {fps:Math.max(1,fps),match:'Deterministic GPU-score model · anchor '+anchor.key,confidence:anchor.fps>=360?'low · capped source anchor':'estimated'};
 }
+function rayTracingFactor(gpu){
+ const name=String(gpu?.name||'').toLowerCase(),score=Number(gpu?.g3d)||0;
+ if(name.includes('rtx')) return score>=30000?.68:score>=22000?.62:score>=15000?.55:.46;
+ if(name.includes('radeon rx 9')||name.includes('radeon rx 7')||name.includes('radeon rx 6')) return score>=25000?.58:score>=18000?.52:.45;
+ if(name.includes('arc')) return .48;
+ return .32;
+}
+function upscalingFactor(mode,resolution,gpu){
+ if(mode==='native')return 1;
+ const factors={
+  dlss:{'720p':1.08,'1080p':1.18,'1440p':1.38,'2160p':1.62},
+  fsr:{'720p':1.06,'1080p':1.15,'1440p':1.30,'2160p':1.50},
+  xess:{'720p':1.05,'1080p':1.13,'1440p':1.26,'2160p':1.43}
+ };
+ return factors[mode]?.[resolution]||1;
+}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 function renderGames(){
  const gpu=selectedPart('gpu'),matched=findGpuScore(gpu);
@@ -263,16 +279,20 @@ function renderGames(){
  document.getElementById('fps-game-count').textContent=fpsGames.length.toLocaleString();
  const q=(document.getElementById('game-search').value||'').trim().toLowerCase(),era=document.getElementById('game-era').value;
  const resolution=document.getElementById('fps-resolution').value,preset=document.getElementById('fps-preset').value,rt=document.getElementById('fps-raytracing').value,up=document.getElementById('fps-upscaling').value;
- const unsupported=rt==='on'||up!=='native';
- document.getElementById('fps-mode-note').textContent=unsupported?'The selected RT/upscaling mode is not represented in this dataset. Native raster FPS is not reused as an RT/DLSS result, so no FPS value is shown for this combination.':'Native raster estimate · RT Off · Upscaling Off. Resolution and preset values outside 1080p High are modelled from the source baseline.';
- document.getElementById('fps-results-caption').textContent=unsupported?'No matching RT/upscaling benchmark data in the bundled dataset.':'Estimated average FPS · '+resolution+' · '+preset+' · Native raster';
+ const unsupported=false;
+ const modeText=(rt==='on'?'Ray tracing modelled':'Raster')+' · '+(up==='native'?'Native resolution':up.toUpperCase()+' upscaling');
+ document.getElementById('fps-mode-note').textContent=modeText+'. RT and upscaling are deterministic estimates layered over the source FPS baseline, not direct RT/upscaling benchmark measurements.';
+ document.getElementById('fps-results-caption').textContent='Estimated average FPS · '+resolution+' · '+preset+' · '+modeText;
  const rows=fpsGames.filter(g=>(!q||g[0].toLowerCase().includes(q))&&(era==='all'||(era==='recent'?g[1]>=2020:g[1]<2020)));
  const cards=rows.slice(0,visibleGames).map(g=>{
   const est=matched?estimateGpuBase(g,matched):null;
   const cpuFactor=cpuPerformanceFactor(selectedPart('cpu'));
-  const val=est&&!unsupported?Math.max(1,Math.round(est.fps*cpuFactor*(resolutionFactor[resolution]||1)*(presetFactor[preset]||1))):null;
+  const raster=est?est.fps*cpuFactor*(resolutionFactor[resolution]||1)*(presetFactor[preset]||1):null;
+  const rtFactor=rt==='on'?rayTracingFactor(matched):1;
+  const scaleFactor=upscalingFactor(up,resolution,matched);
+  const val=raster==null?null:Math.max(1,Math.round(raster*rtFactor*scaleFactor));
   const cap=g[7]>0?g[7]:Infinity,final=val==null?null:Math.min(val,cap);
-  const status=unsupported?'Source dataset has no RT / upscaling measurements.':!matched?'No comparable GPU performance score found.':!est?'No FPS baseline for this game.':'Modelled estimate · CPU factor '+cpuFactor.toFixed(2)+'× · '+est.match+' · '+est.confidence;
+  const status=!matched?'No comparable GPU performance score found.':!est?'No FPS baseline for this game.':'Deterministic model · CPU '+cpuFactor.toFixed(2)+'×'+(rt==='on'?' · RT '+rtFactor.toFixed(2)+'×':'')+(up!=='native'?' · '+up.toUpperCase()+' '+scaleFactor.toFixed(2)+'×':'')+' · '+est.match+' · '+est.confidence;
   const fpsLabel=final==null?'—':final+' <small>AVG FPS</small>';
   return '<article class="game fps-result"><div class="row"><span class="chip">'+(g[1]||'Classic')+'</span><span class="tag">PC GAME</span></div><h3>'+escapeHtml(g[0])+'</h3><div class="fps-number">'+fpsLabel+'</div><div class="fps-meta"><span class="chip">'+resolution+'</span><span class="chip">'+preset+'</span><span class="chip">RT '+(rt==='on'?'On':'Off')+'</span><span class="chip">'+(up==='native'?'Native':up.toUpperCase())+'</span></div><div class="fps-source">'+escapeHtml(status)+'</div><a class="fps-source" href="'+escapeHtml(g[6])+'" target="_blank" rel="noreferrer">View source game data ↗</a></article>';
  }).join('');
