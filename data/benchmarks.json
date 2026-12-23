@@ -1,5 +1,0 @@
-{
-  "schemaVersion": 1,
-  "records": [],
-  "policy": "Only add measured results with an identifiable source and complete test configuration. Never calculate or invent FPS from component specifications."
-}

@@ -1,6 +1,0 @@
-{
-  "generatedAt": null,
-  "mode": "downloaded-snapshot",
-  "sources": [],
-  "note": "Run npm run sync:data or trigger the Refresh public PC data snapshots workflow to download source snapshots."
-}
