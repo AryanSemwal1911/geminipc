@@ -185,7 +185,7 @@ const defaults={cpu:'cpu9850',gpu:'gpu5070ti',ram:'ramddr5',board:'mbam5',psu:'p
 let build={...defaults},fpsGames=[],gpuScores=[],fpsMeta=null,visibleGames=24;
 const refKeys=['iris_xe','radeon_780m','gtx_1650','gtx_1660_super','rtx_3060','rx_7600','rtx_4060','rtx_5060','rtx_4070','rx_7800_xt','rtx_5070','rtx_4090'];
 const refNames=['Intel Iris Xe','Radeon 780M','GTX 1650','GTX 1660 Super','RTX 3060','RX 7600','RTX 4060','RTX 5060','RTX 4070','RX 7800 XT','RTX 5070','RTX 4090'];
-const resolutionFactor={720p:1.35,1080p:1,1440p:.72,2160p:.39};
+const resolutionFactor={'720p':1.35,'1080p':1,'1440p':.72,'2160p':.39};
 const presetFactor={Low:1.5,Medium:1.2,High:1};
 function norm(s){return String(s||'').toLowerCase().replace(/nvidia|geforce|amd|radeon|intel|graphics|card/g,'').replace(/[^a-z0-9]/g,'')}
 function optionsFor(type){return hardware.filter(h=>type==='cpu'?h.type==='CPU':type==='gpu'?h.type==='GPU':type==='ram'?h.type==='RAM':type==='board'?h.type==='Motherboard':type==='psu'?h.type==='PSU':type==='storage'?h.type==='Storage':h.type==='Cooler')}
