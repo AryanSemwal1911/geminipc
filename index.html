@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080f1b"><meta name="description" content="Gemini PC — offline-first PC hardware catalogue, builder and benchmark library.">
-<title>Gemini PC — Build smarter.</title>
+<meta name="theme-color" content="#080f1b"><meta name="description" content="Build your PC and explore source-based FPS estimates across thousands of PC games.">
+<title>Gemini PC — Build your PC. Know your FPS.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -92,6 +92,30 @@ table{min-width:720px}th{background:#18283b;color:#a8bdd2;text-transform:upperca
 .fps-source{font-size:10px;color:#9aafc5;line-height:1.6}
 @media(max-width:760px){.fps-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.fps-filter-grid{grid-template-columns:1fr}}
+</style>
+
+<style id="single-page-builder">
+.single-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.single-header .header-right{display:flex;align-items:center;gap:12px}
+.single-main{padding-top:38px}
+.builder-panel{min-width:0}
+.performance-heading{margin-top:44px}
+.fps-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fps-filter-grid .field select{background:#0b1624;border:1px solid #2a4159;color:var(--text);border-radius:12px;padding:12px 14px;width:100%;min-width:0}
+.game-toolbar{margin:18px 0 14px}
+.game-toolbar>*{max-width:360px}
+.fps-result{display:flex;flex-direction:column;gap:10px;min-width:0}
+.fps-number{font:700 30px 'Space Grotesk';letter-spacing:-1px;color:#6cebd8;min-height:34px}
+.fps-number small{font:500 11px 'DM Sans';letter-spacing:0;color:var(--muted)}
+.fps-meta{display:flex;flex-wrap:wrap;gap:6px}
+.fps-source{font-size:10px;color:#9aafc5;line-height:1.6}
+.fps-disclaimer{margin-top:20px;padding:16px 18px;border:1px solid #ffd28b35;border-radius:14px;background:#ffd28b0a;color:#c8d3df;font-size:11px;line-height:1.8}
+.fps-attribution{margin-top:12px;color:#91a8bf;font-size:10px;line-height:1.7}
+.fps-attribution a{color:#72e9d8;text-decoration:underline;text-underline-offset:3px}
+.game-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.single-header{height:auto;min-height:72px;padding:12px 16px}.single-header .header-right{gap:8px}.single-main{padding-top:26px}.fps-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-toolbar>*{max-width:none;flex:1 1 100%}.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.single-header .chip{display:none}.game-grid{grid-template-columns:1fr}.fps-filter-grid{grid-template-columns:1fr}.performance-heading{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
