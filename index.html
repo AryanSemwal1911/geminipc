@@ -250,7 +250,8 @@ function estimateGpuBase(game,gpu){
  const x1=Math.log(lower.score),x2=Math.log(upper.score);
  const y1=Math.log(Math.max(1,Math.min(360,lower.fps))),y2=Math.log(Math.max(1,Math.min(360,upper.fps)));
  const slope=Math.max(.25,Math.min(1.25,(y2-y1)/(x2-x1||1)));
- const anchor=exact||ref.reduce((best,item)=>Math.abs(Math.log(item.score/target))<Math.abs(Math.log(best.score/target))?item:best,ref[0]);
+ const usable=ref.filter(item=>item.fps<360);
+ const anchor=exact&&exact.fps<360?exact:(usable.length?usable.reduce((best,item)=>Math.abs(Math.log(item.score/target))<Math.abs(Math.log(best.score/target))?item:best,usable[0]):ref[0]);
  const fps=anchor.fps>=360?360*Math.pow(target/anchor.score,.72):Math.exp(Math.log(anchor.fps)+slope*Math.log(target/anchor.score));
  return {fps:Math.max(1,fps),match:'Deterministic GPU-score model · anchor '+anchor.key,confidence:anchor.fps>=360?'low · capped source anchor':'estimated'};
 }
