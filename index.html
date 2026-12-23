@@ -144,7 +144,7 @@ table{min-width:720px}th{background:#18283b;color:#a8bdd2;text-transform:upperca
 <div class="row" style="margin:14px 0"><div><h3 style="margin:0;font:600 17px 'Space Grotesk'">Game performance</h3><p class="sub" id="fps-results-caption">Estimated average FPS for your selected build.</p></div><span class="chip" id="fps-result-count">0 results</span></div>
 <div class="game-grid" id="game-grid"><div class="empty">Loading the offline FPS dataset…</div></div>
 <div class="row" style="justify-content:center;margin:20px 0"><button class="btn" id="load-more-games" onclick="loadMoreGames()" hidden>Load more games</button></div>
-<div class="fps-disclaimer"><b>How to read these results:</b> FPS values are source-based estimates, not guaranteed real-world results. The dataset's base figures are 1080p High estimates for 12 reference GPUs. Its source explicitly caps per-GPU game estimates at 360 FPS; results affected by that ceiling are shown as lower bounds (≥), not exact values. Other GPUs, resolutions and presets are extrapolated from the dataset's GPU performance scores. CPU-specific bottlenecks, ray tracing and DLSS/FSR/XeSS are not included unless a matching source record is available. Actual results vary with CPU, RAM, drivers, cooling, game version and scene.</div>
+<div class="fps-disclaimer"><b>How to read these results:</b> FPS values are source-based estimates, not guaranteed real-world results. The base figures are 1080p High estimates for 12 reference GPUs. This build deterministically models other GPUs from G3D scores and applies a small CPU-tier adjustment; capped source anchors are marked low confidence. Resolution and preset settings are scaled estimates. Typical source methodology error is around 30%; actual FPS can vary substantially. Ray tracing and DLSS/FSR/XeSS remain unavailable without matching benchmark records. Actual results vary with CPU, RAM, drivers, cooling, game version and scene.</div>
 <div class="fps-attribution">Dataset: <a href="https://pcgamebenchmarks.com" target="_blank" rel="noreferrer">PCGameBenchmarks</a> · <a href="https://github.com/emilioagustin83/pc-game-fps-dataset" target="_blank" rel="noreferrer">CC BY 4.0 dataset</a> · Snapshot: 1 December 2026</div>
 </section>
 </main><footer class="shell footer"><span>GEMINI PC · BUILD YOUR PC. KNOW YOUR FPS.</span><span>Source-based estimates · Verify before purchasing.</span></footer>
@@ -231,20 +231,29 @@ const referenceDatasetNames=[
  'GeForce RTX 4090'
 ];
 function referenceGpuScores(){return refKeys.map((key,i)=>({name:refNames[i],key,record:gpuScores.find(g=>norm(g.name)===norm(referenceDatasetNames[i]))})).filter(x=>x.record?.g3d);}
+function cpuPerformanceFactor(cpu){
+ const factors={cpu9850:1.08,cpu9800:1.07,cpu9950:1.08,cpu9700:1.02,cpuintel270:1.04,cpuintel250:1.00,cpu285:1.05};
+ return factors[cpu?.id]||1;
+}
 function estimateGpuBase(game,gpu){
  const ref=referenceGpuScores().map(r=>({key:r.key,score:r.record.g3d,fps:game[5][refKeys.indexOf(r.key)]})).filter(x=>x.fps!=null&&x.fps>0).sort((a,b)=>a.score-b.score);
- if(!ref.length)return null;
- const target=gpu?.g3d;
- if(!target)return null;
- let exact=ref.find(x=>Math.abs(x.score-target)/target<.015);
- if(exact)return {fps:exact.fps,sourceCapped:exact.fps>=360,match:'Reference GPU: '+exact.key,confidence:'reference'};
- if(target<=ref[0].score)return {fps:ref[0].fps,sourceCapped:ref[0].fps>=360,match:'Below lowest reference; using '+ref[0].key+' baseline',confidence:'bounded'};
- if(target>=ref[ref.length-1].score)return {fps:ref[ref.length-1].fps,sourceCapped:ref[ref.length-1].fps>=360,match:'At or above highest reference; using '+ref[ref.length-1].key+' baseline',confidence:'bounded'};
+ if(!ref.length||!gpu?.g3d)return null;
+ const target=gpu.g3d;
+ const exact=ref.find(x=>Math.abs(x.score-target)/target<.015);
+ if(exact&&exact.fps<360)return {fps:exact.fps,match:'Measured-source reference: '+exact.key,confidence:'reference'};
+ // Source FPS anchors are capped at 360. Use a deterministic log-log curve
+ // to avoid copying the same ceiling to every GPU; capped anchors are low confidence.
  let lower=ref[0],upper=ref[ref.length-1];
  for(let i=0;i<ref.length-1;i++){if(target>=ref[i].score&&target<=ref[i+1].score){lower=ref[i];upper=ref[i+1];break;}}
- const t=Math.max(0,Math.min(1,(Math.log(target)-Math.log(lower.score))/(Math.log(upper.score)-Math.log(lower.score)||1)));
- const fps=Math.exp(Math.log(Math.max(1,lower.fps))*(1-t)+Math.log(Math.max(1,upper.fps))*t);
- return {fps,sourceCapped:lower.fps>=360||upper.fps>=360,match:'Interpolated between '+lower.key+' and '+upper.key,confidence:'estimated'};
+ if(target<ref[0].score){lower=ref[0];upper=ref[Math.min(1,ref.length-1)];}
+ if(target>ref[ref.length-1].score){lower=ref[Math.max(0,ref.length-2)];upper=ref[ref.length-1];}
+ const x1=Math.log(lower.score),x2=Math.log(upper.score);
+ const y1=Math.log(Math.max(1,Math.min(360,lower.fps))),y2=Math.log(Math.max(1,Math.min(360,upper.fps)));
+ const slope=Math.max(.25,Math.min(1.25,(y2-y1)/(x2-x1||1)));
+ const usable=ref.filter(item=>item.fps<360);
+ const anchor=exact&&exact.fps<360?exact:(usable.length?usable.reduce((best,item)=>Math.abs(Math.log(item.score/target))<Math.abs(Math.log(best.score/target))?item:best,usable[0]):ref[0]);
+ const fps=anchor.fps>=360?360*Math.pow(target/anchor.score,.72):Math.exp(Math.log(anchor.fps)+slope*Math.log(target/anchor.score));
+ return {fps:Math.max(1,fps),match:'Deterministic GPU-score model · anchor '+anchor.key,confidence:anchor.fps>=360?'low · capped source anchor':'estimated'};
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 function renderGames(){
@@ -260,11 +269,11 @@ function renderGames(){
  const rows=fpsGames.filter(g=>(!q||g[0].toLowerCase().includes(q))&&(era==='all'||(era==='recent'?g[1]>=2020:g[1]<2020)));
  const cards=rows.slice(0,visibleGames).map(g=>{
   const est=matched?estimateGpuBase(g,matched):null;
-  const val=est&&!unsupported?Math.max(1,Math.round(est.fps*(resolutionFactor[resolution]||1)*(presetFactor[preset]||1))):null;
-  const cap=g[7]>0?g[7]:Infinity,engineCapped=val!=null&&Number.isFinite(cap)&&val>=cap,final=val==null?null:Math.min(val,cap);
-  const lowerBound=!!(est?.sourceCapped&&!engineCapped);
-  const status=unsupported?'Source dataset has no RT / upscaling measurements.':!matched?'No comparable GPU performance score found.':!est?'No FPS baseline for this game.':(lowerBound?'Source ceiling reached; shown FPS is a lower bound · ':'Modelled estimate · ')+est.match;
-  const fpsLabel=final==null?'—':(lowerBound?'≥':'')+final+' <small>AVG FPS</small>';
+  const cpuFactor=cpuPerformanceFactor(selectedPart('cpu'));
+  const val=est&&!unsupported?Math.max(1,Math.round(est.fps*cpuFactor*(resolutionFactor[resolution]||1)*(presetFactor[preset]||1))):null;
+  const cap=g[7]>0?g[7]:Infinity,final=val==null?null:Math.min(val,cap);
+  const status=unsupported?'Source dataset has no RT / upscaling measurements.':!matched?'No comparable GPU performance score found.':!est?'No FPS baseline for this game.':'Modelled estimate · CPU factor '+cpuFactor.toFixed(2)+'× · '+est.match+' · '+est.confidence;
+  const fpsLabel=final==null?'—':final+' <small>AVG FPS</small>';
   return '<article class="game fps-result"><div class="row"><span class="chip">'+(g[1]||'Classic')+'</span><span class="tag">PC GAME</span></div><h3>'+escapeHtml(g[0])+'</h3><div class="fps-number">'+fpsLabel+'</div><div class="fps-meta"><span class="chip">'+resolution+'</span><span class="chip">'+preset+'</span><span class="chip">RT '+(rt==='on'?'On':'Off')+'</span><span class="chip">'+(up==='native'?'Native':up.toUpperCase())+'</span></div><div class="fps-source">'+escapeHtml(status)+'</div><a class="fps-source" href="'+escapeHtml(g[6])+'" target="_blank" rel="noreferrer">View source game data ↗</a></article>';
  }).join('');
  document.getElementById('game-grid').innerHTML=cards||'<div class="empty">No games match your search.</div>';
