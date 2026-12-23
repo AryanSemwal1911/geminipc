@@ -214,11 +214,23 @@ function copyBuild(){const txt=partTypes.map(([n,k])=>n+': '+(selectedPart(k)?.n
 function findGpuScore(gpu){
  if(!gpuScores.length)return null;
  const n=norm(gpu?.name);
- let exact=gpuScores.find(x=>norm(x.name)===n);
- if(!exact)exact=gpuScores.find(x=>{const m=norm(x.name);return m&&n&&(m.includes(n)||n.includes(m));});
- return exact||null;
+ return gpuScores.find(x=>norm(x.name)===n)||null;
 }
-function referenceGpuScores(){return refNames.map((name,i)=>({name,key:refKeys[i],record:gpuScores.find(g=>norm(g.name)===norm(name)||norm(g.name).includes(norm(name))||norm(name).includes(norm(g.name)))})).filter(x=>x.record?.g3d);}
+const referenceDatasetNames=[
+ 'Intel Graphics',
+ 'Ryzen 7 8845HS with Radeon 780M',
+ 'GeForce GTX 1650',
+ 'GeForce GTX 1660 SUPER',
+ 'GeForce RTX 3060',
+ 'Radeon RX 7600',
+ 'GeForce RTX 4060',
+ 'GeForce RTX 5060',
+ 'GeForce RTX 4070',
+ 'Radeon RX 7800 XT',
+ 'GeForce RTX 5070',
+ 'GeForce RTX 4090'
+];
+function referenceGpuScores(){return refKeys.map((key,i)=>({name:refNames[i],key,record:gpuScores.find(g=>norm(g.name)===norm(referenceDatasetNames[i]))})).filter(x=>x.record?.g3d);}
 function estimateGpuBase(game,gpu){
  const ref=referenceGpuScores().map(r=>({key:r.key,score:r.record.g3d,fps:game[5][refKeys.indexOf(r.key)]})).filter(x=>x.fps!=null&&x.fps>0).sort((a,b)=>a.score-b.score);
  if(!ref.length)return null;
@@ -226,6 +238,8 @@ function estimateGpuBase(game,gpu){
  if(!target)return null;
  let exact=ref.find(x=>Math.abs(x.score-target)/target<.015);
  if(exact)return {fps:exact.fps,match:'Reference GPU: '+exact.key,confidence:'reference'};
+ if(target<=ref[0].score)return {fps:ref[0].fps,match:'Below lowest reference; using '+ref[0].key+' baseline',confidence:'bounded'};
+ if(target>=ref[ref.length-1].score)return {fps:ref[ref.length-1].fps,match:'At or above highest reference; using '+ref[ref.length-1].key+' baseline',confidence:'bounded'};
  let lower=ref[0],upper=ref[ref.length-1];
  for(let i=0;i<ref.length-1;i++){if(target>=ref[i].score&&target<=ref[i+1].score){lower=ref[i];upper=ref[i+1];break;}}
  const t=Math.max(0,Math.min(1,(Math.log(target)-Math.log(lower.score))/(Math.log(upper.score)-Math.log(lower.score)||1)));
@@ -247,7 +261,7 @@ function renderGames(){
  const cards=rows.slice(0,visibleGames).map(g=>{
   const est=matched?estimateGpuBase(g,matched):null;
   const val=est&&!unsupported?Math.max(1,Math.round(est.fps*(resolutionFactor[resolution]||1)*(presetFactor[preset]||1))):null;
-  const cap=g[7]>0?g[7]:360,final=val==null?null:Math.min(val,cap);
+  const cap=g[7]>0?g[7]:Infinity,final=val==null?null:Math.min(val,cap);
   const status=unsupported?'Source dataset has no RT / upscaling measurements.':!matched?'No comparable GPU performance score found.':!est?'No FPS baseline for this game.':'Modelled estimate · '+est.match;
   return '<article class="game fps-result"><div class="row"><span class="chip">'+(g[1]||'Classic')+'</span><span class="tag">PC GAME</span></div><h3>'+escapeHtml(g[0])+'</h3><div class="fps-number">'+(final==null?'—':final+' <small>AVG FPS</small>')+'</div><div class="fps-meta"><span class="chip">'+resolution+'</span><span class="chip">'+preset+'</span><span class="chip">RT '+(rt==='on'?'On':'Off')+'</span><span class="chip">'+(up==='native'?'Native':up.toUpperCase())+'</span></div><div class="fps-source">'+escapeHtml(status)+'</div><a class="fps-source" href="'+escapeHtml(g[6])+'" target="_blank" rel="noreferrer">View source game data ↗</a></article>';
  }).join('');
